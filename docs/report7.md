@@ -30,6 +30,16 @@
 
 ## Проверка
 
+<p align="center">
+  <img src="images/4_spectrum.png" width="800" alt="Режим Spectrum: спектр FFT и водопад">
+</p>
+
+
+<p align="center">
+  <img src="images/4_6.png" width="800" alt="Обновлённое живое окно: созвездие с идеальными точками, EVM, M2/M4 и TIMING/TED">
+</p>
+
+
 ```bash
 # сборка и автотест без железа
 cmake -B build -DCMAKE_BUILD_TYPE=Release
