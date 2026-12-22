@@ -98,7 +98,7 @@ python3 ../scripts/plot_tx_stages.py tx_dump
 
 ```bash
 ./lab3_tx --mod qpsk --uri usb:3.4.5     # передатчик
-./lab4_rx --mod qpsk --uri usb:3.12.5 --buffers 600                # приёмник, пишет rxdata.pcm
+./lab4_rx --mod qpsk --uri usb:1.4.5 --buffers 600                # приёмник, пишет rxdata.pcm
 python3 ../scripts/plot_iq.py rxdata.pcm --start 0 --length 25000 --abs
 ```
 Частоты: передатчик излучает на 800 МГц и принимает на 750 МГц, приёмная плата слушает 800 МГц.

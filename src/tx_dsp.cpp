@@ -28,8 +28,8 @@ std::vector<int16_t> qpsk_iq(const std::vector<uint8_t> &bits) {
     return s;
 }
 
-std::vector<int16_t> preamble_iq() {
-    const auto &p = preamble_symbols();
+std::vector<int16_t> preamble_iq(PreambleKind kind) {
+    const auto &p = preamble_symbols(kind);
     std::vector<int16_t> s(2 * p.size());
     for (size_t i = 0; i < p.size(); ++i) {
         s[2 * i] = p[i] > 0 ? SYMBOL_AMP : -SYMBOL_AMP;
@@ -81,25 +81,36 @@ std::vector<int16_t> convolve_iq(const std::vector<int16_t> &x_iq, const std::ve
     return y;
 }
 
-TxBurst build_tx_burst(const std::string &message, ModKind mod, size_t mtu, bool fill) {
+TxBurst build_tx_burst(const std::string &message, ModKind mod, size_t mtu, const FrameFormat &fmt, bool fill) {
     TxBurst b;
     b.mod = mod;
+    b.format = fmt;
 
-    size_t limit = max_message_len(mod, mtu);
+    const size_t limit = max_message_len(mod, mtu, fmt);
 
     // режим fill: повторяем сообщение, пока не заполнится буфер
     std::string text = message;
     if (fill && !message.empty() && message.size() <= limit) text = tile_text(message, limit);
     b.message = text;
     if (text.size() > limit)
-        throw std::runtime_error("сообщение (" + std::to_string(text.size()) + " байт) не помещается в буфер: для " +
-                                 to_string(mod) + " максимум " + std::to_string(limit) + " байт");
+        throw std::runtime_error("сообщение (" + std::to_string(text.size()) + " байт) не помещается в буфер: для " + to_string(mod) +
+                                 " и маркера " + to_string(fmt.preamble) + (fmt.midamble ? " (с вторым маркером)" : "") + " максимум " +
+                                 std::to_string(limit) + " байт");
 
     b.bits = bytes_to_bits(build_frame_bytes(text));
-    std::vector<int16_t> data = (mod == ModKind::BPSK) ? bpsk_iq(b.bits) : qpsk_iq(b.bits);
+    const std::vector<int16_t> data = (mod == ModKind::BPSK) ? bpsk_iq(b.bits) : qpsk_iq(b.bits);
+    const std::vector<int16_t> marker = preamble_iq(fmt.preamble);
 
-    b.symbols = preamble_iq();
-    b.symbols.insert(b.symbols.end(), data.begin(), data.end());
+    // маркер, данные, при необходимости второй маркер посередине данных
+    const size_t data_syms = data.size() / 2;
+    const size_t split = fmt.midamble ? midamble_position(data_syms) : data_syms;
+    b.symbols = marker;
+    b.symbols.insert(b.symbols.end(), data.begin(), data.begin() + 2 * static_cast<long>(split));
+    if (fmt.midamble) {
+        b.midamble_at = static_cast<int>(marker.size() / 2 + split);
+        b.symbols.insert(b.symbols.end(), marker.begin(), marker.end());
+        b.symbols.insert(b.symbols.end(), data.begin() + 2 * static_cast<long>(split), data.end());
+    }
     b.n_syms = b.symbols.size() / 2;
 
     b.upsampled = stuff_zeros(b.symbols, SYM_LEN);
@@ -109,7 +120,7 @@ TxBurst build_tx_burst(const std::string &message, ModKind mod, size_t mtu, bool
     b.shaped = convolve_iq(b.upsampled, h);
 
     // хвост свёртки нулевой, его не копируем
-    size_t sig_samples = b.n_syms * SYM_LEN;
+    const size_t sig_samples = b.n_syms * SYM_LEN;
     b.used_samples = TX_GUARD_SAMPLES + sig_samples;
     if (b.used_samples > mtu) throw std::runtime_error("кадр не помещается в буфер передачи");
 

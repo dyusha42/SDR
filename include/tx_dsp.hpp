@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "common.hpp"
+#include "frame.hpp"
 
 namespace sdr {
 
@@ -13,7 +14,7 @@ constexpr size_t TX_GUARD_SAMPLES = 2 * SYM_LEN;
 
 std::vector<int16_t> bpsk_iq(const std::vector<uint8_t> &bits);
 std::vector<int16_t> qpsk_iq(const std::vector<uint8_t> &bits);
-std::vector<int16_t> preamble_iq();
+std::vector<int16_t> preamble_iq(PreambleKind kind);
 
 std::vector<int16_t> stuff_zeros(const std::vector<int16_t> &symbols_iq, int sps);
 
@@ -26,6 +27,8 @@ std::vector<int16_t> convolve_iq(const std::vector<int16_t> &x_iq, const std::ve
 struct TxBurst {
     std::string message;
     ModKind mod = ModKind::BPSK;
+    FrameFormat format;
+    int midamble_at = -1;            // номер символа, с которого начинается второй маркер (-1 = нет)
     std::vector<uint8_t> bits;       // биты кадра без преамбулы
     std::vector<int16_t> symbols;    // символы с преамбулой
     std::vector<int16_t> upsampled;  // после вставки нулей
@@ -37,7 +40,7 @@ struct TxBurst {
 
 // бросает исключение, если сообщение не помещается в буфер
 // fill = повторять сообщение по кругу, пока не заполнится весь буфер
-TxBurst build_tx_burst(const std::string &message, ModKind mod, size_t mtu, bool fill = false);
+TxBurst build_tx_burst(const std::string &message, ModKind mod, size_t mtu, const FrameFormat &fmt = FrameFormat(), bool fill = false);
 
 // тестовый тон для лабы 2
 std::vector<int16_t> make_tone_burst(size_t mtu, double rate_hz, double tone_hz, int16_t amplitude);

@@ -46,7 +46,9 @@ def read_symbols(path):
     pts = {"raw": [], "corr": []}
     with open(path, encoding="utf-8") as f:
         for r in csv.DictReader(f):
-            if int(r["k"]) >= PREAMBLE:
+            # новые файлы имеют колонку role (d - данные), старые: всё после преамбулы
+            is_data = r["role"] == "d" if "role" in r else int(r["k"]) >= PREAMBLE
+            if is_data:
                 pts[r["kind"]].append(complex(float(r["I"]), float(r["Q"])))
     return {k: np.array(v) for k, v in pts.items()}
 

@@ -4,8 +4,22 @@
 
 namespace sdr {
 
-const std::vector<int> &preamble_symbols() {
-    static const std::vector<int> p = [] {
+const char *to_string(PreambleKind k) { return k == PreambleKind::Mseq ? "mseq" : "barker"; }
+
+bool parse_preamble_kind(const std::string &s, PreambleKind &out) {
+    if (s == "mseq") {
+        out = PreambleKind::Mseq;
+        return true;
+    }
+    if (s == "barker") {
+        out = PreambleKind::Barker;
+        return true;
+    }
+    return false;
+}
+
+const std::vector<int> &preamble_symbols(PreambleKind kind) {
+    static const std::vector<int> mseq = [] {
         // m-последовательность 31 бит (x^5 + x^3 + 1) плюс повтор первого
         std::vector<int> seq;
         unsigned reg = 0x01;
@@ -17,7 +31,9 @@ const std::vector<int> &preamble_symbols() {
         seq.push_back(seq[0]);
         return seq;
     }();
-    return p;
+    // код Баркера длиной 13: боковые лепестки автокорреляции не выше 1
+    static const std::vector<int> barker = {+1, +1, +1, +1, +1, -1, -1, +1, +1, -1, +1, -1, +1};
+    return kind == PreambleKind::Mseq ? mseq : barker;
 }
 
 uint16_t crc16_ccitt(const uint8_t *data, size_t len) {
@@ -59,21 +75,36 @@ std::vector<uint8_t> bits_to_bytes(const std::vector<uint8_t> &bits) {
     return bytes;
 }
 
+std::vector<uint8_t> bits_from_text(const std::string &text) {
+    std::vector<uint8_t> bits;
+    for (char c : text)
+        if (c == '0' || c == '1') bits.push_back(static_cast<uint8_t>(c - '0'));
+    while (bits.size() % 8 != 0) bits.push_back(0);
+    return bits;
+}
+
 size_t data_symbols_count(size_t payload_len, ModKind mod) {
     size_t bits = (payload_len + 3) * 8;  // длина + данные + CRC
     return mod == ModKind::BPSK ? bits : bits / 2;
 }
 
-size_t max_message_len(ModKind mod, size_t mtu) {
-    // в буфер входят защитный интервал (2 символа), преамбула и данные
-    size_t guard_symbols = 2;
-    size_t symbols_total = mtu / SYM_LEN;
-    if (symbols_total <= guard_symbols + PREAMBLE_SYMBOLS) return 0;
-    size_t free_symbols = symbols_total - guard_symbols - PREAMBLE_SYMBOLS;
-    size_t bits = free_symbols * (mod == ModKind::BPSK ? 1 : 2);
-    size_t bytes = bits / 8;
+size_t midamble_position(size_t data_symbols) { return data_symbols / 2; }
+
+size_t frame_symbols(size_t payload_len, ModKind mod, const FrameFormat &fmt) {
+    return fmt.marker_len() * (fmt.midamble ? 2 : 1) + data_symbols_count(payload_len, mod);
+}
+
+size_t max_message_len(ModKind mod, size_t mtu, const FrameFormat &fmt) {
+    // в буфер входят защитный интервал (2 символа), маркеры и данные
+    const size_t guard_symbols = 2;
+    const size_t markers = fmt.marker_len() * (fmt.midamble ? 2 : 1);
+    const size_t symbols_total = mtu / SYM_LEN;
+    if (symbols_total <= guard_symbols + markers) return 0;
+    const size_t free_symbols = symbols_total - guard_symbols - markers;
+    const size_t bits = free_symbols * (mod == ModKind::BPSK ? 1 : 2);
+    const size_t bytes = bits / 8;
     if (bytes < 3) return 0;
-    size_t m = bytes - 3;
+    const size_t m = bytes - 3;
     return m > MAX_PAYLOAD ? MAX_PAYLOAD : m;
 }
 

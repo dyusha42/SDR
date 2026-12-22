@@ -19,6 +19,8 @@ add_library(sdrdsp STATIC
   src/frame.cpp
   src/tx_dsp.cpp
   src/rx_dsp.cpp
+  src/rx_sync.cpp
+  src/rx_timing.cpp
   src/iq_io.cpp
   src/live_data.cpp
   src/cli.cpp

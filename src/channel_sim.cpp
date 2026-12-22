@@ -21,6 +21,7 @@ static void usage() {
         "  --phase рад   начальная фаза                      (0.7)\n"
         "  --amp A       амплитуда сигнала в отсчётах АЦП    (20)\n"
         "  --dc D        постоянная составляющая             (0)\n"
+        "  --ppm X       уход частоты дискретизации приёмника (ppm)  (0)\n"
         "  --lead N      буферов с мусором в начале записи   (0)\n"
         "  --rate Гц     частота дискретизации               (1e6)\n"
         "  --seed N      seed генератора шума                (1)\n");
@@ -33,7 +34,7 @@ int main(int argc, char **argv) {
         usage();
         return args.has("help") ? 0 : 1;
     }
-    std::string bad = args.first_unknown({"in", "out", "buffers", "every", "cfo", "snr", "delay", "phase", "amp", "dc", "lead", "rate", "seed", "help"});
+    std::string bad = args.first_unknown({"in", "out", "buffers", "every", "cfo", "snr", "delay", "phase", "amp", "dc", "ppm", "lead", "rate", "seed", "help"});
     if (!bad.empty()) {
         std::printf("Неизвестный параметр --%s\n", bad.c_str());
         usage();
@@ -51,6 +52,7 @@ int main(int argc, char **argv) {
         const double phase0 = args.get_double("phase", 0.7);
         const double amp = args.get_double("amp", 20.0);
         const double dc = args.get_double("dc", 0.0);
+        const double ppm = args.get_double("ppm", 0.0);
         const long lead = args.get_long("lead", 0);
         const double fs = args.get_double("rate", DEFAULT_RATE);
         std::mt19937 rng(static_cast<unsigned>(args.get_long("seed", 1)));
@@ -80,6 +82,21 @@ int main(int argc, char **argv) {
                 im[start + i] += tx[2 * i + 1] * scale;
             }
             ++frames;
+        }
+
+        // уход частоты дискретизации: приёмник берёт отсчёты в моменты n * (1 + ppm * 1e-6), линейная интерполяция
+        if (ppm != 0.0) {
+            std::vector<double> re2(total, 0.0), im2(total, 0.0);
+            for (size_t n = 0; n < total; ++n) {
+                const double pos = static_cast<double>(n) * (1.0 + ppm * 1e-6);
+                const size_t i = static_cast<size_t>(pos);
+                if (i + 1 >= total) break;
+                const double fr = pos - static_cast<double>(i);
+                re2[n] = re[i] * (1.0 - fr) + re[i + 1] * fr;
+                im2[n] = im[i] * (1.0 - fr) + im[i + 1] * fr;
+            }
+            re.swap(re2);
+            im.swap(im2);
         }
 
         // расстройка частоты и фаза

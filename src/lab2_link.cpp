@@ -21,7 +21,7 @@ using namespace sdr;
 static void usage() {
     std::printf(
         "Использование: lab2_link <tx|rx> [параметры]\n"
-        "  --uri URI        адрес Pluto, например usb:3.12.5       (usb:)\n"
+        "  --uri URI        адрес Pluto, например usb:1.4.5       (usb:)\n"
         "  --f1 Гц          первая частота                         (800e6)\n"
         "  --f2 Гц          вторая частота                         (850e6)\n"
         "                   rx: приём f1, передача f2;  tx: приём f2, передача f1\n"

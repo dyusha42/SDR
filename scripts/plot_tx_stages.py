@@ -26,6 +26,7 @@ class Dump:
         self.sym_len = int(self.info["sym_len"])
         self.pre = int(self.info["preamble_symbols"])
         self.guard = int(self.info["guard_samples"])
+        self.mid = int(self.info.get("midamble_at", "-1"))   # номер символа, с которого начинается второй маркер
         with open(os.path.join(folder, "bits.txt"), encoding="utf-8") as f:
             self.bits = np.array([int(c) for c in f.read().strip()])
         self.symbols = np.loadtxt(os.path.join(folder, "symbols.csv"), delimiter=",", skiprows=1)
@@ -56,6 +57,8 @@ def fig_symbols(plt, d):
     right.stem(k, d.symbols[:, 0], linefmt="b-", markerfmt="bo", basefmt=" ", label="I")
     right.stem(k + 0.25, d.symbols[:, 1], linefmt="r-", markerfmt="ro", basefmt=" ", label="Q")
     right.axvline(d.pre - 0.5, c="k", ls="--")
+    if d.mid >= 0:
+        right.axvspan(d.mid - 0.5, d.mid + d.pre - 0.5, color="tab:orange", alpha=0.25, label="второй маркер")
     right.set(title="Символы по времени (слева от пунктира преамбула)", xlabel="номер символа")
     right.legend()
     return fig
@@ -85,6 +88,8 @@ def fig_burst(plt, d):
     ax.plot(n, d.burst[1], c="red", lw=0.8, label="Q")
     ax.axvspan(0, d.guard, color="gray", alpha=0.25, label="защитный интервал")
     ax.axvline(d.guard + d.pre * d.sym_len, c="k", ls="--", label="конец преамбулы")
+    if d.mid >= 0:
+        ax.axvspan(d.guard + d.mid * d.sym_len, d.guard + (d.mid + d.pre) * d.sym_len, color="tab:orange", alpha=0.25, label="второй маркер")
     ax.set(title=f"Буфер, отправляемый в ЦАП ({n.size} отсчётов)", xlabel="номер отсчёта")
     ax.grid(alpha=0.4)
     ax.legend(loc="upper right")
