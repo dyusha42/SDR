@@ -31,6 +31,11 @@
 ## Проверка
 
 <p align="center">
+  <img src="images/4_file.png" width="800" alt="End-to-End приём изображения по фрагментам (21665 Б, 723/723)">
+</p>
+
+
+<p align="center">
   <img src="images/4_spectrum.png" width="800" alt="Режим Spectrum: спектр FFT и водопад">
 </p>
 
